@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum ReportStatus {
+  PENDENTE
+  EM_ANALISE
+  APROVADO
+  REJEITADO
+  RESOLVIDO
+}
+
+model User {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  password      String
+  role          UserRole  @default(USER)
+  avatar        String?
+  avatarPublicId String?
+  isBlocked     Boolean   @default(false)
+  isAnonymous   Boolean   @default(false)
+  refreshToken  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  reports       Report[]
+  comments      Comment[]
+  supports      Support[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  slug        String    @unique
+  icon        String?
+  color       String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  reports     Report[]
+
+  @@index([slug])
+  @@map("categories")
+}
+
+model Report {
+  id           String       @id @default(uuid())
+  title        String
+  description  String
+  neighborhood String
+  address      String?
+  latitude     Float?
+  longitude    Float?
+  isAnonymous  Boolean      @default(false)
+  status       ReportStatus @default(PENDENTE)
+  userId       String
+  categoryId   String
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  deletedAt    DateTime?
+
+  user         User         @relation(fields: [userId], references: [id])
+  category     Category     @relation(fields: [categoryId], references: [id])
+  attachments  Attachment[]
+  comments     Comment[]
+  supports     Support[]
+  statusHistory StatusHistory[]
+  notifications Notification[]
+
+  @@index([status])
+  @@index([neighborhood])
+  @@index([categoryId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("reports")
+}
+
+model Attachment {
+  id         String    @id @default(uuid())
+  url        String
+  publicId   String
+  reportId   String
+  isMain     Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  deletedAt  DateTime?
+
+  report     Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("attachments")
+}
+
+model Comment {
+  id        String    @id @default(uuid())
+  content   String
+  userId    String
+  reportId  String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user      User      @relation(fields: [userId], references: [id])
+  report    Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@index([userId])
+  @@map("comments")
+}
+
+model Support {
+  id        String   @id @default(uuid())
+  userId    String
+  reportId  String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, reportId])
+  @@index([reportId])
+  @@map("supports")
+}
+
+model StatusHistory {
+  id         String       @id @default(uuid())
+  reportId   String
+  oldStatus  ReportStatus?
+  newStatus  ReportStatus
+  comment    String?
+  changedBy  String?
+  createdAt  DateTime     @default(now())
+
+  report     Report       @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("status_history")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  reportId  String?
+  title     String
+  body      String
+  isRead    Boolean  @default(false)
+  type      String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  report    Report?  @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
